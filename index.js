@@ -74,7 +74,7 @@
 <div id="auto-hide-topbar-settings" class="auto-hide-topbar-settings">
     <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>🔝 Auto-Hide Topbar</b>
+            <b>Auto-Hide Topbar</b>
             <span class="inline-drawer-icon fa-solid fa-circle-chevron-down"></span>
         </div>
         <div class="inline-drawer-content" style="padding: 8px 12px;">
