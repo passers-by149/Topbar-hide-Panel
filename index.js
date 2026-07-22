@@ -1,12 +1,12 @@
 (function () {
     "use strict";
 
-    console.log("[Topbar-hide-Panel] v2.0.0 initializing...");
+    console.log("[topbar-hide-panel] v2.0.1 initializing...");
 
     // ============================================================
     //  CONFIGURATION
     // ============================================================
-    const EXT_NAME = "Topbar-hide-Panel";
+    const EXT_NAME = "topbar-hide-panel";
     const DEFAULT_SETTINGS = {
         enabled: true,
         hideBadge: true,
@@ -18,7 +18,6 @@
     let settings = { ...DEFAULT_SETTINGS };
     let isActive = false;
 
-    // Tracked resources for cleanup
     let _mousemoveFn = null;
     let _touchmoveFn = null;
     let _touchendFn = null;
@@ -28,12 +27,13 @@
     let _hotzoneInterval = null;
     let _hotzoneHideTimer = null;
     let _hotzoneCurrentBtn = null;
-    let _elementsStyled = []; // elements we added .dataset.autohideStyled to
+    let _elementsStyled = [];
 
     let _hideTimeout = null;
     let _visible = false;
     let _topBar = null;
     let _settingsHolder = null;
+    let _contentContainer = null;
     let _hideOffset = 0;
 
     // ============================================================
@@ -46,7 +46,7 @@
                 settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
             }
         } catch (e) {
-            console.error("[auto-hide-topbar] Failed to load settings:", e);
+            console.error("[topbar-hide-panel] Failed to load settings:", e);
         }
     }
 
@@ -54,7 +54,7 @@
         try {
             localStorage.setItem(EXT_NAME, JSON.stringify(settings));
         } catch (e) {
-            console.error("[auto-hide-topbar] Failed to save settings:", e);
+            console.error("[topbar-hide-panel] Failed to save settings:", e);
         }
     }
 
@@ -64,14 +64,13 @@
     function injectSettingsPanel() {
         const settingsArea = document.getElementById("extensions_settings");
         if (!settingsArea) {
-            // Retry: SillyTavern may not have rendered the settings area yet
             setTimeout(injectSettingsPanel, 600);
             return;
         }
-        if (document.getElementById("auto-hide-topbar-settings")) return; // already injected
+        if (document.getElementById("topbar-hide-panel-settings")) return;
 
         const panelHTML = `
-<div id="auto-hide-topbar-settings" class="auto-hide-topbar-settings">
+<div id="topbar-hide-panel-settings" class="topbar-hide-panel-settings">
     <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
             <b>Topbar-hide-Panel</b>
@@ -80,16 +79,16 @@
         <div class="inline-drawer-content" style="padding: 8px 12px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <span style="font-weight:600;">自动隐藏顶栏</span>
-                <label class="auto-hide-topbar-switch">
-                    <input type="checkbox" id="auto-hide-topbar-enabled" ${settings.enabled ? "checked" : ""}>
-                    <span class="auto-hide-topbar-slider"></span>
+                <label class="topbar-hide-panel-switch">
+                    <input type="checkbox" id="topbar-hide-panel-enabled" ${settings.enabled ? "checked" : ""}>
+                    <span class="topbar-hide-panel-slider"></span>
                 </label>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;">
                 <span>隐藏 WI Info 徽章</span>
-                <label class="auto-hide-topbar-switch">
-                    <input type="checkbox" id="auto-hide-topbar-badge" ${settings.hideBadge ? "checked" : ""}>
-                    <span class="auto-hide-topbar-slider"></span>
+                <label class="topbar-hide-panel-switch">
+                    <input type="checkbox" id="topbar-hide-panel-badge" ${settings.hideBadge ? "checked" : ""}>
+                    <span class="topbar-hide-panel-slider"></span>
                 </label>
             </div>
             <div style="margin-top:6px;font-size:0.75em;color:#888;">
@@ -101,23 +100,22 @@
 
         settingsArea.insertAdjacentHTML("beforeend", panelHTML);
 
-        // Inject toggle switch styles
         const switchCSS = document.createElement("style");
-        switchCSS.id = "auto-hide-topbar-switch-css";
+        switchCSS.id = "topbar-hide-panel-switch-css";
         switchCSS.textContent = `
-.auto-hide-topbar-switch {
+.topbar-hide-panel-switch {
     position: relative;
     display: inline-block;
     width: 44px;
     height: 24px;
     flex-shrink: 0;
 }
-.auto-hide-topbar-switch input {
+.topbar-hide-panel-switch input {
     opacity: 0;
     width: 0;
     height: 0;
 }
-.auto-hide-topbar-slider {
+.topbar-hide-panel-slider {
     position: absolute;
     cursor: pointer;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -125,7 +123,7 @@
     border-radius: 24px;
     transition: 0.25s;
 }
-.auto-hide-topbar-slider::before {
+.topbar-hide-panel-slider::before {
     content: "";
     position: absolute;
     height: 18px;
@@ -136,17 +134,16 @@
     border-radius: 50%;
     transition: 0.25s;
 }
-.auto-hide-topbar-switch input:checked + .auto-hide-topbar-slider {
+.topbar-hide-panel-switch input:checked + .topbar-hide-panel-slider {
     background-color: #4caf50;
 }
-.auto-hide-topbar-switch input:checked + .auto-hide-topbar-slider::before {
+.topbar-hide-panel-switch input:checked + .topbar-hide-panel-slider::before {
     transform: translateX(20px);
 }`;
         document.head.appendChild(switchCSS);
 
-        // Bind toggle events
-        const enabledCheckbox = document.getElementById("auto-hide-topbar-enabled");
-        const badgeCheckbox = document.getElementById("auto-hide-topbar-badge");
+        const enabledCheckbox = document.getElementById("topbar-hide-panel-enabled");
+        const badgeCheckbox = document.getElementById("topbar-hide-panel-badge");
 
         enabledCheckbox.addEventListener("change", function () {
             settings.enabled = this.checked;
@@ -170,7 +167,7 @@
             }
         });
 
-        console.log("[auto-hide-topbar] Settings panel injected");
+        console.log("[topbar-hide-panel] Settings panel injected");
     }
 
     // ============================================================
@@ -179,19 +176,19 @@
     function applyBadgeHide() {
         if (_badgeStyleEl) return;
         _badgeStyleEl = document.createElement("style");
-        _badgeStyleEl.id = "auto-hide-topbar-badge-style";
+        _badgeStyleEl.id = "topbar-hide-panel-badge-style";
         _badgeStyleEl.textContent = `
-.stwii--trigger[data-autohide-hidebadge="true"]::after {
+.stwii--trigger[data-topbarhide-hidebadge="true"]::after {
     display: none !important;
 }
-.stwii--trigger[data-autohide-hidebadge="true"]:hover::after {
+.stwii--trigger[data-topbarhide-hidebadge="true"]:hover::after {
     display: block !important;
 }`;
         document.head.appendChild(_badgeStyleEl);
 
         _badgeInterval = setInterval(() => {
             const el = document.querySelector(".stwii--trigger");
-            if (el) el.setAttribute("data-autohide-hidebadge", "true");
+            if (el) el.setAttribute("data-topbarhide-hidebadge", "true");
         }, 500);
     }
 
@@ -204,8 +201,8 @@
             clearInterval(_badgeInterval);
             _badgeInterval = null;
         }
-        const badgeTriggers = document.querySelectorAll(".stwii--trigger[data-autohide-hidebadge]");
-        badgeTriggers.forEach(el => el.removeAttribute("data-autohide-hidebadge"));
+        const badgeTriggers = document.querySelectorAll(".stwii--trigger[data-topbarhide-hidebadge]");
+        badgeTriggers.forEach(el => el.removeAttribute("data-topbarhide-hidebadge"));
     }
 
     // ============================================================
@@ -248,10 +245,10 @@
                 return;
             }
             _hotzoneCurrentBtn = btn;
-            if (!btn.dataset.autohideHotzoneStyled) {
+            if (!btn.dataset.topbarhideHotzoneStyled) {
                 btn.style.setProperty("opacity", "0", "important");
                 btn.style.setProperty("transition", "opacity 0.2s ease", "important");
-                btn.dataset.autohideHotzoneStyled = "true";
+                btn.dataset.topbarhideHotzoneStyled = "true";
             }
             const hz = ensureHotzone();
             const rect = btn.getBoundingClientRect();
@@ -278,7 +275,7 @@
         if (_hotzoneCurrentBtn) {
             _hotzoneCurrentBtn.style.removeProperty("opacity");
             _hotzoneCurrentBtn.style.removeProperty("transition");
-            delete _hotzoneCurrentBtn.dataset.autohideHotzoneStyled;
+            delete _hotzoneCurrentBtn.dataset.topbarhideHotzoneStyled;
             _hotzoneCurrentBtn = null;
         }
     }
@@ -290,26 +287,40 @@
         return document.querySelector(".stwii--trigger.fa-book-atlas");
     }
 
+    function getContentContainer() {
+        // In SillyTavern the main content area that needs compensation
+        return document.getElementById("sheld");
+    }
+
     function applyTransform(val) {
         const book = getBookIcon();
         const all = [_topBar, _settingsHolder, book];
         all.forEach(el => {
             if (!el) return;
-            if (!el.dataset.autohideStyled) {
+            if (!el.dataset.topbarhideStyled) {
                 el.style.setProperty("transition", "transform 0.2s ease", "important");
                 el.style.setProperty("will-change", "transform", "important");
-                el.dataset.autohideStyled = "true";
+                el.dataset.topbarhideStyled = "true";
                 _elementsStyled.push(el);
             }
             el.style.setProperty("transform", val, "important");
         });
 
-        // Fix: compensate body padding so content doesn't shift up when topbar hides
-        if (val === "translateY(0)") {
-            document.body.style.setProperty("padding-top", "0px", "important");
-        } else {
-            document.body.style.setProperty("transition", "padding-top 0.2s ease", "important");
-            document.body.style.setProperty("padding-top", (-_hideOffset) + "px", "important");
+        // Compensate content container margin so it doesn't shift when topbar hides
+        // Only touch margin-top (not a shorthand like "transition") to avoid
+        // overriding any of SillyTavern's own CSS transitions on the container
+        const container = _contentContainer;
+        if (container) {
+            if (!container.dataset.topbarhideCompensated) {
+                container.style.setProperty("transition", "margin-top 0.2s ease", "important");
+                container.dataset.topbarhideCompensated = "true";
+                _elementsStyled.push(container);
+            }
+            if (val === "translateY(0)") {
+                container.style.setProperty("margin-top", "0px", "important");
+            } else {
+                container.style.setProperty("margin-top", (-_hideOffset) + "px", "important");
+            }
         }
     }
 
@@ -351,13 +362,12 @@
         };
 
         _touchendFn = function () {
-            // After touch ends, schedule hide (unless finger was at top)
             scheduleHide();
         };
     }
 
     function startAutoHide() {
-        if (!isActive) return; // guard: user may have disabled during RAF wait
+        if (!isActive) return;
 
         _topBar = document.getElementById("top-bar");
         _settingsHolder = document.getElementById("top-settings-holder");
@@ -367,15 +377,16 @@
             return;
         }
 
+        _contentContainer = getContentContainer();
+
         const height = Math.max(_topBar.offsetHeight, _settingsHolder.offsetHeight);
         _hideOffset = -height;
 
-        // Set initial styles
         [_topBar, _settingsHolder].forEach(el => {
-            if (!el.dataset.autohideStyled) {
+            if (!el.dataset.topbarhideStyled) {
                 el.style.setProperty("transition", "transform 0.2s ease", "important");
                 el.style.setProperty("will-change", "transform", "important");
-                el.dataset.autohideStyled = "true";
+                el.dataset.topbarhideStyled = "true";
                 _elementsStyled.push(el);
             }
         });
@@ -385,7 +396,6 @@
         document.addEventListener("touchmove", _touchmoveFn, { passive: true });
         document.addEventListener("touchend", _touchendFn);
 
-        // Initial state: hide the bar
         applyTransform("translateY(" + _hideOffset + "px)");
 
         if (settings.hideBadge) {
@@ -394,11 +404,10 @@
 
         startHotzone();
 
-        console.log("[auto-hide-topbar] Activated (mouse + touch)");
+        console.log("[topbar-hide-panel] Activated (mouse + touch)");
     }
 
     function stopAutoHide() {
-        // Remove event listeners
         if (_mousemoveFn) {
             document.removeEventListener("mousemove", _mousemoveFn);
             _mousemoveFn = null;
@@ -412,42 +421,36 @@
             _touchendFn = null;
         }
 
-        // Reset all styled elements
         _elementsStyled.forEach(el => {
             if (el && el.isConnected) {
                 el.style.removeProperty("transform");
                 el.style.removeProperty("transition");
                 el.style.removeProperty("will-change");
-                delete el.dataset.autohideStyled;
+                el.style.removeProperty("margin-top");
+                delete el.dataset.topbarhideStyled;
+                delete el.dataset.topbarhideCompensated;
             }
         });
         _elementsStyled = [];
 
-        // Also reset the book icon if present
         const book = getBookIcon();
         if (book) {
             book.style.removeProperty("transform");
             book.style.removeProperty("transition");
             book.style.removeProperty("will-change");
-            delete book.dataset.autohideStyled;
+            delete book.dataset.topbarhideStyled;
         }
 
-        // Reset body padding
-        document.body.style.removeProperty("padding-top");
-        document.body.style.removeProperty("transition");
-
-        // Clear hide timeout
         clearTimeout(_hideTimeout);
         _hideTimeout = null;
         _visible = false;
 
-        // Cleanup badge
         removeBadgeHide();
-
-        // Cleanup hotzone
         stopHotzone();
 
-        console.log("[auto-hide-topbar] Deactivated");
+        _contentContainer = null;
+
+        console.log("[topbar-hide-panel] Deactivated");
     }
 
     // ============================================================
@@ -476,7 +479,6 @@
         }
     }
 
-    // Start when DOM is ready
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", init);
     } else {
