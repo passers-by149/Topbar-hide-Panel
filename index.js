@@ -74,7 +74,7 @@
 <div id="auto-hide-topbar-settings" class="auto-hide-topbar-settings">
     <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>Auto-Hide Topbar</b>
+            <b>Topbar-hide-Panel</b>
             <span class="inline-drawer-icon fa-solid fa-circle-chevron-down"></span>
         </div>
         <div class="inline-drawer-content" style="padding: 8px 12px;">
@@ -303,6 +303,14 @@
             }
             el.style.setProperty("transform", val, "important");
         });
+
+        // Fix: compensate body padding so content doesn't shift up when topbar hides
+        if (val === "translateY(0)") {
+            document.body.style.setProperty("padding-top", "0px", "important");
+        } else {
+            document.body.style.setProperty("transition", "padding-top 0.2s ease", "important");
+            document.body.style.setProperty("padding-top", (-_hideOffset) + "px", "important");
+        }
     }
 
     function show() {
@@ -423,6 +431,10 @@
             book.style.removeProperty("will-change");
             delete book.dataset.autohideStyled;
         }
+
+        // Reset body padding
+        document.body.style.removeProperty("padding-top");
+        document.body.style.removeProperty("transition");
 
         // Clear hide timeout
         clearTimeout(_hideTimeout);
