@@ -3,6 +3,9 @@
 
     console.log("[topbar-hide-panel] init");
 
+    // ============================================================
+    //  SETTINGS
+    // ============================================================
     var ENABLED = true;
     try {
         var raw = localStorage.getItem("topbar-hide-panel");
@@ -13,6 +16,9 @@
         try { localStorage.setItem("topbar-hide-panel", JSON.stringify({ enabled: ENABLED })); } catch (e) {}
     }
 
+    // ============================================================
+    //  SETTINGS PANEL
+    // ============================================================
     (function inject() {
         var area = document.getElementById("extensions_settings");
         if (!area) { setTimeout(inject, 600); return; }
@@ -41,7 +47,8 @@
         document.getElementById("thp-enabled").addEventListener("change", function () {
             ENABLED = this.checked;
             save();
-            if (ENABLED) {
+            if (!ENABLED) {
+                // 关闭 → 顶栏恢复显示
                 var TOP_BAR = document.getElementById("top-bar");
                 var SETTINGS = document.getElementById("top-settings-holder");
                 var BOOK = document.querySelector(".stwii--trigger.fa-book-atlas");
@@ -56,6 +63,9 @@
         });
     })();
 
+    // ============================================================
+    //  CORE — 完全照搬原版，只加了一行 ENABLED 判断
+    // ============================================================
     function waitForElements() {
         var TOP_BAR = document.getElementById("top-bar");
         var SETTINGS = document.getElementById("top-settings-holder");
