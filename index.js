@@ -13,6 +13,74 @@
         try { localStorage.setItem("topbar-hide-panel", JSON.stringify({ enabled: ENABLED })); } catch (e) {}
     }
 
+    // 核心状态，提到外面让开关能重置
+    var _visible = false;
+    var _hideTimeout = null;
+    var _hideOffset = 0;
+    var _TOP_BAR = null;
+    var _SETTINGS = null;
+
+    function getBook() {
+        return document.querySelector(".stwii--trigger.fa-book-atlas");
+    }
+
+    function applyTransform(val) {
+        var BOOK = getBook();
+        [_TOP_BAR, _SETTINGS, BOOK].forEach(function (el) {
+            if (!el) return;
+            if (!el.dataset.autohideStyled) {
+                el.style.setProperty("transition", "transform 0.2s ease", "important");
+                el.style.setProperty("will-change", "transform", "important");
+                el.dataset.autohideStyled = "true";
+            }
+            el.style.setProperty("transform", val, "important");
+        });
+    }
+
+    function show() {
+        if (_visible) return;
+        _visible = true;
+        clearTimeout(_hideTimeout);
+        applyTransform("translateY(0)");
+    }
+
+    function scheduleHide() {
+        if (!_visible) return;
+        if (_hideTimeout) return;
+        _hideTimeout = setTimeout(function () {
+            _visible = false;
+            _hideTimeout = null;
+            applyTransform("translateY(" + _hideOffset + "px)");
+        }, 120);
+    }
+
+    function disable() {
+        // 重置状态
+        _visible = false;
+        clearTimeout(_hideTimeout);
+        _hideTimeout = null;
+
+        var BOOK = getBook();
+        [_TOP_BAR, _SETTINGS, BOOK].forEach(function (el) {
+            if (!el) return;
+            el.style.setProperty("transform", "none", "important");
+            el.style.removeProperty("transition");
+            el.style.removeProperty("will-change");
+            delete el.dataset.autohideStyled;
+        });
+    }
+
+    function enable() {
+        // 重置状态，重新隐藏顶栏
+        _visible = false;
+        clearTimeout(_hideTimeout);
+        _hideTimeout = null;
+        applyTransform("translateY(" + _hideOffset + "px)");
+    }
+
+    // ============================================================
+    //  SETTINGS PANEL
+    // ============================================================
     (function inject() {
         var area = document.getElementById("extensions_settings");
         if (!area) { setTimeout(inject, 600); return; }
@@ -41,68 +109,28 @@
         document.getElementById("thp-enabled").addEventListener("change", function () {
             ENABLED = this.checked;
             save();
-            if (!ENABLED) {
-                var TOP_BAR = document.getElementById("top-bar");
-                var SETTINGS = document.getElementById("top-settings-holder");
-                var BOOK = document.querySelector(".stwii--trigger.fa-book-atlas");
-                [TOP_BAR, SETTINGS, BOOK].forEach(function (el) {
-                    if (!el) return;
-                    el.style.setProperty("transform", "none", "important");
-                    el.style.removeProperty("transition");
-                    el.style.removeProperty("will-change");
-                    delete el.dataset.autohideStyled;
-                });
+            if (ENABLED) {
+                enable();
+            } else {
+                disable();
             }
         });
     })();
 
+    // ============================================================
+    //  CORE
+    // ============================================================
     function waitForElements() {
-        var TOP_BAR = document.getElementById("top-bar");
-        var SETTINGS = document.getElementById("top-settings-holder");
-        if (!TOP_BAR || !SETTINGS) {
+        _TOP_BAR = document.getElementById("top-bar");
+        _SETTINGS = document.getElementById("top-settings-holder");
+        if (!_TOP_BAR || !_SETTINGS) {
             requestAnimationFrame(waitForElements);
             return;
         }
-        var height = Math.max(TOP_BAR.offsetHeight, SETTINGS.offsetHeight);
-        var HIDE_OFFSET = -height;
-        var visible = false;
-        var hideTimeout = null;
+        var height = Math.max(_TOP_BAR.offsetHeight, _SETTINGS.offsetHeight);
+        _hideOffset = -height;
 
-        function getBook() {
-            return document.querySelector(".stwii--trigger.fa-book-atlas");
-        }
-
-        function applyTransform(val) {
-            var BOOK = getBook();
-            [TOP_BAR, SETTINGS, BOOK].forEach(function (el) {
-                if (!el) return;
-                if (!el.dataset.autohideStyled) {
-                    el.style.setProperty("transition", "transform 0.2s ease", "important");
-                    el.style.setProperty("will-change", "transform", "important");
-                    el.dataset.autohideStyled = "true";
-                }
-                el.style.setProperty("transform", val, "important");
-            });
-        }
-
-        function show() {
-            if (visible) return;
-            visible = true;
-            clearTimeout(hideTimeout);
-            applyTransform("translateY(0)");
-        }
-
-        function scheduleHide() {
-            if (!visible) return;
-            if (hideTimeout) return;
-            hideTimeout = setTimeout(function () {
-                visible = false;
-                hideTimeout = null;
-                applyTransform("translateY(" + HIDE_OFFSET + "px)");
-            }, 120);
-        }
-
-        [TOP_BAR, SETTINGS].forEach(function (el) {
+        [_TOP_BAR, _SETTINGS].forEach(function (el) {
             el.style.setProperty("transition", "transform 0.2s ease", "important");
             el.style.setProperty("will-change", "transform", "important");
         });
@@ -118,7 +146,7 @@
             }
         });
 
-        applyTransform("translateY(" + HIDE_OFFSET + "px)");
+        applyTransform("translateY(" + _hideOffset + "px)");
         console.log("[topbar-hide-panel] initialized");
     }
 
