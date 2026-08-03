@@ -130,11 +130,6 @@
         var height = Math.max(_TOP_BAR.offsetHeight, _SETTINGS.offsetHeight);
         _hideOffset = -height;
 
-        [_TOP_BAR, _SETTINGS].forEach(function (el) {
-            el.style.setProperty("transition", "transform 0.2s ease", "important");
-            el.style.setProperty("will-change", "transform", "important");
-        });
-
         document.addEventListener("mousemove", function (e) {
             if (!ENABLED) return;
             var showZone = Math.max(20, window.innerHeight * 0.02);
@@ -146,8 +141,11 @@
             }
         });
 
-        applyTransform("translateY(" + _hideOffset + "px)");
-        console.log("[topbar-hide-panel] initialized");
+        // ★ 修复：只在启用状态下才隐藏顶栏
+        if (ENABLED) {
+            applyTransform("translateY(" + _hideOffset + "px)");
+        }
+        console.log("[topbar-hide-panel] initialized, enabled=" + ENABLED);
     }
 
     waitForElements();
